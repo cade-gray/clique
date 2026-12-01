@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findTask, tasksFor, withTask, workdayPeople } from './workday.js';
+import { findTask, legacyBlock, tasksFor, withTask, workdayPeople } from './workday.js';
 
 const workspace = {
   columns: [{ id: 'backlog' }, { id: 'in-progress' }, { id: 'live' }, { id: 'graveyard' }],
@@ -60,14 +60,27 @@ test('finished tasks are split out, most recent first', () => {
   assert.deepEqual(done.map((t) => t.text), ['newer', 'older', 'no date']);
 });
 
-test('a blocked project marks its open tasks as potentially blocked, and nothing else', () => {
+test('a blocked task says so itself, and is never also a potential blocker', () => {
+  const projects = [project('p', 'backlog', [{ text: 'stuck', owners: ['Sam'], blocked: true, blockedReason: 'Waiting on vendor' }, { text: 'free', owners: ['Sam'] }])];
+  const { open } = tasksFor('Sam', projects, workspace);
+  assert.deepEqual(open.map((t) => [t.text, t.blocked ?? false, t.blockedReason ?? '', t.potentialBlocker]), [
+    ['stuck', true, 'Waiting on vendor', false],
+    ['free', false, '', false],
+  ]);
+});
+
+test('a project blocked as a whole by an older version marks its open tasks as potentially blocked, and nothing else', () => {
   const projects = [
-    project('stuck', 'backlog', [{ text: 'open', owners: ['Sam'] }, { text: 'finished', done: true, owners: ['Sam'] }], { blocked: true, blockedReason: 'Waiting on vendor' }),
+    project('stuck', 'backlog', [{ text: 'open', owners: ['Sam'] }, { text: 'finished', done: true, owners: ['Sam'] }], {
+      blocked: true,
+      blockers: [{ reason: 'Waiting on vendor', tasks: [], project: true }],
+    }),
     project('fine', 'backlog', [{ text: 'clear', owners: ['Sam'] }]),
   ];
   const { open, done } = tasksFor('Sam', projects, workspace);
   assert.deepEqual(open.map((t) => [t.text, t.potentialBlocker]), [['open', true], ['clear', false]]);
-  assert.equal(open[0].project.blockedReason, 'Waiting on vendor');
+  assert.equal(legacyBlock(open[0].project), 'Waiting on vendor');
+  assert.equal(legacyBlock(open[1].project), null);
   assert.equal(done[0].potentialBlocker, false);
   // The task itself is not marked blocked; only the label says anything about it.
   assert.equal('blocked' in open[0], false);

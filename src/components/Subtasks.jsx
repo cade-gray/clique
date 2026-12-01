@@ -24,6 +24,8 @@ export default function Subtasks({ items, pages, base, repos, projectId, project
   const update = (i, fields) => onChange(items.map((s, j) => (j === i ? { ...s, ...fields } : s)));
   const remove = (i) => onChange(items.filter((_, j) => j !== i));
   const setDone = (i, done) => update(i, { done, doneAt: done ? new Date().toISOString() : undefined });
+  // Unblocking drops the reason too, so blocking it again later starts from a blank reason.
+  const setBlocked = (i, blocked) => update(i, blocked ? { blocked: true } : { blocked: undefined, blockedReason: undefined });
 
   // Where a drop would land. Nothing shows for a drop that wouldn't move the task.
   const from = open.findIndex((e) => e.i === dragIndex);
@@ -75,7 +77,7 @@ export default function Subtasks({ items, pages, base, repos, projectId, project
         {open.map(({ s, i }, n) => (
           <li
             key={i}
-            className={[dragIndex === i && 'dragging', target === n && 'drop-before', target === n + 1 && n === open.length - 1 && 'drop-after'].filter(Boolean).join(' ')}
+            className={[s.blocked && 'blocked', dragIndex === i && 'dragging', target === n && 'drop-before', target === n + 1 && n === open.length - 1 && 'drop-after'].filter(Boolean).join(' ')}
           >
             <span
               className="handle"
@@ -120,6 +122,7 @@ export default function Subtasks({ items, pages, base, repos, projectId, project
                   }
                 }}
               />
+              {s.blocked && <BlockedReason value={s.blockedReason ?? ''} onCommit={(blockedReason) => update(i, { blockedReason: blockedReason || undefined })} />}
               <div className="subtask-meta">
                 <PeopleInput
                   value={s.owners}
@@ -135,6 +138,14 @@ export default function Subtasks({ items, pages, base, repos, projectId, project
                   <AddNotes onClick={() => onAddDoc(i)} />
                 )}
                 <TaskIssue issue={s.issue} repos={repos} text={s.text} projectId={projectId} doc={s.doc} onChange={(issue) => update(i, { issue })} />
+                <button
+                  className={`task-block ${s.blocked ? 'on' : ''}`}
+                  aria-pressed={Boolean(s.blocked)}
+                  onClick={() => setBlocked(i, !s.blocked)}
+                  title={s.blocked ? 'No longer blocked' : 'Flag this task as blocked. The project shows as blocked until it is cleared or checked off.'}
+                >
+                  ⛔ {s.blocked ? 'Blocked' : 'Block'}
+                </button>
               </div>
             </div>
             <button className="icon" onClick={() => remove(i)} title="Delete subtask">
@@ -180,6 +191,23 @@ export default function Subtasks({ items, pages, base, repos, projectId, project
         </details>
       )}
     </section>
+  );
+}
+
+// Why a task is blocked. Saved on blur or Enter; the reason is what shows on the project.
+function BlockedReason({ value, onCommit }) {
+  return (
+    <input
+      key={value}
+      className="task-blocked-reason"
+      defaultValue={value}
+      maxLength={500}
+      placeholder="Why is this blocked?"
+      aria-label="Why is this task blocked?"
+      autoFocus={!value}
+      onBlur={(e) => e.target.value.trim() !== value && onCommit(e.target.value.trim())}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+    />
   );
 }
 

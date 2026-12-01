@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { navigate } from '../App.jsx';
+import { BlockedFlag } from './Blocked.jsx';
 import { activeFilters, filterFields, matches } from '../filters.js';
 import { usePhone } from '../usePhone.js';
 import FilterBar from './FilterBar.jsx';
@@ -221,12 +222,7 @@ function Card({ project, workspace, dragging, dropBefore, onDragStart, onDragEnd
         }}
       >
         <div className="card-title">{project.title}</div>
-        {project.blocked && (
-          <div className="card-blocked">
-            <strong>⛔ Blocked</strong>
-            {project.blockedReason && <span>: {project.blockedReason}</span>}
-          </div>
-        )}
+        <BlockedFlag project={project} />
         {project.maintenance && (
           <div className="card-maintenance">
             <strong>🔧 In maintenance</strong>

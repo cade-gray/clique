@@ -28,9 +28,10 @@ export function withTask(items, index, fields) {
   return items.map((t, i) => (i === index ? { ...t, ...fields } : t));
 }
 
-// Open tasks follow the board: column by column, then each project's own order. `potentialBlocker`
-// only says the project is blocked; that may have nothing to do with this task, and a finished
-// task can't be held up by it.
+// Open tasks follow the board: column by column, then each project's own order. A task carries its
+// own `blocked` flag and reason. `potentialBlocker` is only for a project still blocked as a whole
+// by a version before 2.1: that may have nothing to do with this task, and a finished task can't
+// be held up by it.
 export function tasksFor(person, projects, workspace) {
   const name = lower(person);
   const column = (p) => workspace.columns.findIndex((c) => c.id === p.status);
@@ -38,11 +39,18 @@ export function tasksFor(person, projects, workspace) {
     .sort((a, b) => column(a) - column(b))
     .flatMap((p) =>
       (p.subtasks.items ?? [])
-        .map((t, i) => ({ ...t, key: `${p.id}/${i}`, project: p, potentialBlocker: p.blocked && !t.done }))
+        .map((t, i) => ({ ...t, key: `${p.id}/${i}`, project: p, potentialBlocker: !t.done && !t.blocked && legacyBlock(p) !== null }))
         .filter((t) => (t.owners ?? []).some((o) => lower(o) === name)),
     );
   return {
     open: rows.filter((t) => !t.done),
     done: rows.filter((t) => t.done).sort((a, b) => String(b.doneAt ?? '').localeCompare(String(a.doneAt ?? ''))),
   };
+}
+
+// The reason on a project blocked as a whole by a version before 2.1, '' if it gave none, or
+// null if the project has no such flag.
+export function legacyBlock(project) {
+  const b = (project.blockers ?? []).find((x) => x.project);
+  return b ? b.reason : null;
 }

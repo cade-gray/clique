@@ -143,6 +143,10 @@ main { flex: 1; min-height: 0; }
 .card.blocked.maintenance, .card.blocked.maintenance:hover { box-shadow: 0 0 10px 3px color-mix(in srgb, var(--danger) var(--glow-strength), transparent); }
 .card-blocked { color: var(--danger); font-size: 12px; margin-bottom: 6px; word-break: break-word; }
 .card-maintenance { color: var(--warning-text); font-size: 12px; margin-bottom: 6px; }
+/* Several reasons a project is blocked, one per line under the flag. */
+.blocked-reasons { margin: 2px 0 0; padding-left: 16px; }
+.blocked-reasons li + li { margin-top: 1px; }
+.blocked-tasks { opacity: 0.75; }
 .card.dragging { opacity: 0.4; }
 .card-title { font-weight: 500; margin-bottom: 6px; word-break: break-word; }
 .card-props { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
@@ -339,7 +343,12 @@ table.list .col-title a:hover { text-decoration: underline; }
 .repo-item a:hover { text-decoration: underline; }
 .repo-list input { flex: 1 1 140px; min-width: 0; }
 .props .small { margin-top: 6px; }
-.prop-row input.blocked-reason { flex: 1; max-width: 420px; }
+/* Blocked can't be set here either: the row lists the reasons the project's open tasks give. */
+.blocked-state, .blocked-off { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.blocked-summary { color: var(--danger); }
+.legacy-block { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
+.legacy-block-actions { display: flex; gap: 6px; }
+.legacy-block-actions button { font-size: 13px; padding: 2px 8px; }
 /* Maintenance can't be edited here: the row reports what the project's tasks add up to. */
 .maintenance-state, .maintenance-off { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .maintenance-state { color: var(--warning-text); }
@@ -411,8 +420,14 @@ ul.people-menu .people-menu-label, ul.people-menu .people-menu-label:hover { bac
 .subtask-meta, .subtask-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-left: 4px; }
 .subtask-meta:empty { display: none; }
 .schedule { position: relative; display: inline-block; }
-.schedule-btn, .add-doc { border: 1px solid transparent; border-radius: 4px; padding: 2px 6px; background: transparent; color: var(--muted); font-size: 13px; }
-.schedule-btn:hover, .add-doc:hover { background: var(--hover); color: var(--text); }
+.schedule-btn, .add-doc, .task-block { border: 1px solid transparent; border-radius: 4px; padding: 2px 6px; background: transparent; color: var(--muted); font-size: 13px; }
+.schedule-btn:hover, .add-doc:hover, .task-block:hover { background: var(--hover); color: var(--text); }
+.task-block.on, .task-block.on:hover { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-bg); }
+/* A blocked task is outlined in red, like a blocked project's card. */
+.subtasks > ul > li.blocked { border-color: var(--danger); }
+.task-blocked-reason { margin: 2px 0 2px 4px; max-width: 420px; font-size: 13px; color: var(--danger); }
+.task-blocked-reason::placeholder { color: color-mix(in srgb, var(--danger) 60%, transparent); }
+.list-subtasks .task-blocked { color: var(--danger); }
 .subtask-doc { padding: 2px 6px; font-size: 13px; }
 .subtask-main > .subtask-doc { align-self: flex-start; }
 .subtask-doc, .page-task a { color: var(--accent); }
@@ -550,6 +565,7 @@ ul.people-menu .people-menu-label, ul.people-menu .people-menu-label:hover { bac
 .workday-meta a { color: var(--accent); }
 .workday-meta a:hover { text-decoration: underline; }
 .workday-reason { margin-top: 2px; color: var(--muted); font-size: 13px; }
+.workday-reason.blocked { color: var(--danger); }
 .workday-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 0 -7px; }
 .workday-actions:empty { display: none; }
 .workday-error { margin-top: 4px; color: var(--danger); font-size: 13px; }
@@ -832,7 +848,7 @@ table.list tr.stale td:first-child { box-shadow: inset 3px 0 0 var(--handle); }
   .subtask-main { gap: 0; }
   .subtask-text { padding: 11px 4px 4px; }
   .subtask-actions { align-items: center; margin-top: -4px; }
-  .schedule-btn, .add-doc, .subtask-doc, .subtask-issue-link { min-height: 44px; }
+  .schedule-btn, .add-doc, .task-block, .subtask-doc, .subtask-issue-link { min-height: 44px; }
   .subtask-doc, .subtask-issue-link { display: inline-flex; align-items: center; }
   .sheet .issue-form { padding: 6px 0; }
   .issue-form input, .issue-form button, .issue-form select { min-height: 44px; }

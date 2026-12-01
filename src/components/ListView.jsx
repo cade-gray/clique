@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { describeFilters, filterFields, matches } from '../filters.js';
 import { usePhone } from '../usePhone.js';
 import FilterBar from './FilterBar.jsx';
+import { BlockedFlag } from './Blocked.jsx';
 import { DEFAULT_VIEW, savedView } from './listView.js';
 import Perspectives from './Perspectives.jsx';
 import { groupNames, inPerspective } from './perspective.js';
@@ -160,7 +161,7 @@ export default function ListView({ workspace, filters, onFilters, perspective, o
       if (c.id === 'subtasks') header.push('Tasks done', 'Tasks total', 'Progress');
       if (c.extra) header.push('Latest update by', 'Latest update date');
     }
-    if (view.tasks) header.push('Task', 'Task status', ...(view.taskOwners ? ['Task owners'] : []));
+    if (view.tasks) header.push('Task', 'Task status', 'Task blocked reason', ...(view.taskOwners ? ['Task owners'] : []));
     const lines = [header.map((h) => csvCell(h, false))];
     for (const p of rows) {
       const cells = [];
@@ -177,7 +178,7 @@ export default function ListView({ workspace, filters, onFilters, perspective, o
       // With tasks on, each task gets its own row that repeats the project columns,
       // so the file can be filtered and pivoted by project. A project without tasks is one row.
       const items = view.tasks ? tasksOf(p) : [];
-      const taskCells = (t) => [csvCell(t.text), t.done ? 'Done' : 'Open', ...(view.taskOwners ? [csvCell(toPeople(t.owners).join(', '))] : [])];
+      const taskCells = (t) => [csvCell(t.text), t.done ? 'Done' : t.blocked ? 'Blocked' : 'Open', csvCell(t.blockedReason ?? ''), ...(view.taskOwners ? [csvCell(toPeople(t.owners).join(', '))] : [])];
       if (!view.tasks) lines.push(cells);
       else if (items.length === 0) lines.push([...cells, ...taskCells({ text: '' }).map(() => '')]);
       else for (const t of items) lines.push([...cells, ...taskCells(t)]);
@@ -325,6 +326,7 @@ export default function ListView({ workspace, filters, onFilters, perspective, o
                                 {t.done ? '☑' : '☐'}
                               </span>
                               <span className="text">{t.text}</span>
+                              {t.blocked && <span className="task-blocked">⛔ {t.blockedReason || 'Blocked'}</span>}
                               {view.taskOwners && toPeople(t.owners).map((n) => <Tag key={n}>{n}</Tag>)}
                             </li>
                           ))}
@@ -363,12 +365,7 @@ function PhoneRow({ project, workspace, status }) {
             </span>
           )}
         </div>
-        {project.blocked && (
-          <div className="card-blocked">
-            <strong>⛔ Blocked</strong>
-            {project.blockedReason && <span>: {project.blockedReason}</span>}
-          </div>
-        )}
+        <BlockedFlag project={project} />
         {project.maintenance && (
           <div className="card-maintenance">
             <strong>🔧 In maintenance</strong>
@@ -389,12 +386,7 @@ function Cell({ c, p, workspace }) {
   if (c.id === 'status') return <Tag>{workspace.columns.find((x) => x.id === p.status)?.name ?? ''}</Tag>;
   if (c.id === 'group') return c.text(p);
   if (c.id === 'blocked')
-    return p.blocked ? (
-      <div className="blocked-cell">
-        <strong>⛔ Blocked</strong>
-        {p.blockedReason && <div>{p.blockedReason}</div>}
-      </div>
-    ) : null;
+    return <BlockedFlag project={p} className="blocked-cell" detail />;
   if (c.id === 'maintenance')
     return p.maintenance ? (
       <div className="maintenance-cell">

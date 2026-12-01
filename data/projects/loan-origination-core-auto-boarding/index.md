@@ -16,6 +16,8 @@ subtasks:
       - Jordan
   - text: Test against the vendor sandbox
     done: false
+    blocked: true
+    blockedReason: Vendor sandbox credentials expired; waiting on a renewed key from the vendor
     owners:
       - Jordan
   - text: Reconcile funded amounts with the GL
@@ -26,8 +28,6 @@ subtasks:
     done: false
     owners:
       - Jordan
-blocked: true
-blockedReason: Vendor sandbox credentials expired; waiting on a renewed key from the vendor
 priority: High
 owner:
   - Jordan

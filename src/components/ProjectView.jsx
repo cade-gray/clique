@@ -3,6 +3,7 @@ import { api, LIVE_STATUS, SUMMARY_MAX } from '../api.js';
 import { navigate } from '../App.jsx';
 import { usePhone } from '../usePhone.js';
 import DocBody from './DocBody.jsx';
+import { BlockedFlag } from './Blocked.jsx';
 import { repoPath } from './github.js';
 import { splitPages, taskOf } from './pages.js';
 import { StagePicker } from './PhoneBoard.jsx';
@@ -243,18 +244,15 @@ function ProjectProps({ project, workspace, patch }) {
       </div>
       <div className="prop-row">
         <label>Blocked</label>
-        <input
-          type="checkbox"
-          checked={project.blocked}
-          onChange={(e) => patch({ blocked: e.target.checked, ...(e.target.checked ? {} : { blockedReason: '' }) })}
-        />
+        {project.blocked ? (
+          <div className="blocked-state">
+            <BlockedFlag project={project} className="blocked-summary" detail />
+            <LegacyBlock project={project} onChange={patch} />
+          </div>
+        ) : (
+          <span className="muted blocked-off">Not blocked. Flag a task as blocked, with its reason, and the project is blocked until it is cleared.</span>
+        )}
       </div>
-      {project.blocked && (
-        <div className="prop-row">
-          <label>Reason</label>
-          <BlockedReason value={project.blockedReason} onCommit={(blockedReason) => patch({ blockedReason })} />
-        </div>
-      )}
       {project.status === LIVE_STATUS && (
         <div className="prop-row">
           <label>Maintenance</label>
@@ -360,12 +358,7 @@ function PhoneProject({ project, pageId, workspace, base, banner, patch, onMeta,
           </button>
           <CardMeta project={project} workspace={workspace} />
         </div>
-        {project.blocked && (
-          <div className="phone-flag blocked">
-            <strong>⛔ Blocked</strong>
-            {project.blockedReason && <span>: {project.blockedReason}</span>}
-          </div>
-        )}
+        <BlockedFlag project={project} className="phone-flag blocked" detail />
         {project.maintenance && (
           <div className="phone-flag maintenance">
             <strong>🔧 In maintenance</strong>
@@ -577,16 +570,28 @@ function TaskSummary({ summary, onCommit }) {
   );
 }
 
-function BlockedReason({ value, onCommit }) {
+// A project blocked as a whole by a version before 2.1. It still counts as blocked, until it is
+// either moved onto a new task that carries the same reason or cleared once a task is flagged instead.
+function LegacyBlock({ project, onChange }) {
+  const old = project.blockers.find((b) => b.project);
+  if (!old) return null;
+  const moveToTask = () =>
+    onChange({
+      blocked: false,
+      subtasks: [{ text: old.reason || 'Resolve what is blocking this project', done: false, blocked: true, ...(old.reason ? { blockedReason: old.reason } : {}) }, ...project.subtasks],
+    });
   return (
-    <input
-      key={value}
-      className="blocked-reason"
-      defaultValue={value}
-      placeholder="Why is this blocked?"
-      onBlur={(e) => e.target.value.trim() !== value && onCommit(e.target.value.trim())}
-      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-    />
+    <div className="legacy-block">
+      <span className="muted small">The whole project was flagged as blocked before blocking moved onto tasks.</span>
+      <span className="legacy-block-actions">
+        <button onClick={moveToTask} title="Add a task at the top of the list, blocked for the same reason, and clear the project-wide flag">
+          Move to a new task
+        </button>
+        <button onClick={() => onChange({ blocked: false })} title="Clear the project-wide flag. Blocked tasks keep the project blocked.">
+          Clear
+        </button>
+      </span>
+    </div>
   );
 }
 
