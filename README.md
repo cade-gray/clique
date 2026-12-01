@@ -275,9 +275,15 @@ Notes:
 
 ## Version
 
-> **Upgrading to 2.1:** blocking has moved from projects onto tasks. Projects blocked by an earlier version stay blocked until you move them over. See [Migrating blocked projects to blocked tasks](docs/migrating-blocked-to-tasks.md).
+The current version is **2.1.0**.
 
-The current version is **2.0.0**. There's no migration step to run from 1.x, but these changes matter if you rely on the old behavior:
+### From 2.0
+
+Blocking has moved from projects onto tasks. A task is flagged as blocked with its own reason, and a project is blocked while any of its open tasks is. Nothing needs to run on upgrade, and projects blocked by 2.0 or earlier stay blocked until you move them over. See [Migrating blocked projects to blocked tasks](docs/migrating-blocked-to-tasks.md), which also covers the API changes and rolling back.
+
+### From 1.x
+
+There's no migration step to run from 1.x, but these changes matter if you rely on the old behavior:
 
 - **Project files:** projects now store a `groups` list. A file with a single `group` still reads, and moves to `groups` the next time its groups change.
 - **Rolling back:** 1.x doesn't read `groups`, so a project that has moved shows as having no group until you restore its `group`.
