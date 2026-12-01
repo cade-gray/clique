@@ -17,6 +17,8 @@ import { EventLog, taskChanges } from './events.js';
 
 // `maintenance` is derived from the open tasks and never written, but it stays reserved so the
 // leftover key in a file saved by an older version doesn't show up as a custom property.
+// `blocked` and `blockedReason` on the project itself are from before 2.1, when a project was
+// blocked by hand; tasks are blocked now. An old flag still counts until someone clears it.
 // Task summaries travel in the address of a calendar or GitHub link, which can only be so long.
 // Keep in step with SUMMARY_MAX in src/api.js.
 const SUMMARY_MAX = 2000;
@@ -365,6 +367,9 @@ export class Store {
     // so it goes away by itself when the last task is checked off.
     const open = subtasks.filter((s) => !s.done);
     const maintenance = status === LIVE_STATUS && open.length > 0;
+    // Like maintenance, a project is blocked because of its tasks: any open task flagged as
+    // blocked blocks the project, and its reason shows on the project.
+    const blockers = projectBlockers(open, data);
     return {
       id,
       title: data.title || id,
@@ -375,8 +380,10 @@ export class Store {
       properties: props,
       latestUpdate: updates.length ? updates[updates.length - 1] : null,
       updateCount: updates.length,
-      blocked: data.blocked === true,
-      blockedReason: data.blocked === true ? String(data.blockedReason ?? '') : '',
+      blocked: blockers.length > 0,
+      blockers,
+      // The same reasons as one line, for places that only fit text: the CSV and the stats page.
+      blockedReason: blockers.map(describeBlocker).join('; '),
       maintenance,
       // The one open task is the reason; past that, the count is, because a list of them
       // wouldn't fit on a card.
@@ -480,17 +487,11 @@ export class Store {
         if (repos.length) data.repos = uniqueRepos(repos);
         else delete data.repos;
       }
-      if (patch.blocked !== undefined) {
-        if (patch.blocked) data.blocked = true;
-        else {
-          delete data.blocked;
-          delete data.blockedReason;
-        }
-      }
-      if (patch.blockedReason !== undefined) {
-        const reason = String(patch.blockedReason).trim().slice(0, 500);
-        if (reason && data.blocked === true) data.blockedReason = reason;
-        else delete data.blockedReason;
+      // Only an old project-wide flag can be cleared here. A project is blocked through its tasks.
+      if (patch.blocked === true) throw new HttpError(400, 'Flag a task as blocked instead: a project is blocked by its tasks');
+      if (patch.blocked === false) {
+        delete data.blocked;
+        delete data.blockedReason;
       }
       if (patch.subtasks !== undefined) data.subtasks = normalizeSubtasks(patch.subtasks);
       if (patch.properties) {
@@ -680,8 +681,42 @@ function normalizeSubtasks(list) {
       // follows the task through rewording and reordering, and a page with no task is a wiki page.
       if (typeof s.doc === 'string' && ID_RE.test(s.doc)) out.doc = s.doc;
       if (typeof s.issue === 'string' && ISSUE_RE.test(s.issue)) out.issue = s.issue;
+      // Only open work can be blocked, so checking a task off clears its flag and reason.
+      if (s.blocked === true && !out.done) {
+        out.blocked = true;
+        const reason = String(s.blockedReason ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
+        if (reason) out.blockedReason = reason;
+      }
       return out;
     });
+}
+
+// What a project is blocked by, one entry per reason: tasks held up by the same thing (matched
+// regardless of case) share an entry, so a project waiting on one vendor says so once. Tasks
+// flagged without a reason share an entry with an empty reason. An old project-wide flag comes
+// first, marked `project`, until it is cleared.
+export function projectBlockers(openTasks, data = {}) {
+  const out = [];
+  if (data.blocked === true) out.push({ reason: String(data.blockedReason ?? '').trim(), tasks: [], project: true });
+  const byReason = new Map();
+  for (const t of openTasks) {
+    if (!t.blocked) continue;
+    const reason = t.blockedReason ?? '';
+    const key = reason.toLowerCase();
+    if (!byReason.has(key)) byReason.set(key, { reason, tasks: [] });
+    byReason.get(key).tasks.push(t.text);
+  }
+  // Reasons first, in task order; tasks with no reason given last.
+  const entries = [...byReason.values()];
+  return [...out, ...entries.filter((e) => e.reason), ...entries.filter((e) => !e.reason)];
+}
+
+// One blocker as plain text, e.g. "Waiting on vendor (Rotate the key, Deploy)".
+export function describeBlocker(b) {
+  if (b.project) return b.reason || 'Blocked on the project';
+  const tasks = b.tasks.join(', ');
+  if (b.tasks.length === 1 && b.reason.toLowerCase() === tasks.toLowerCase()) return b.reason;
+  return b.reason ? `${b.reason} (${tasks})` : `${tasks} (no reason given)`;
 }
 
 // A linked page can go missing if its file is deleted by hand outside the app.

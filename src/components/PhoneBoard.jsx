@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BlockedFlag } from './Blocked.jsx';
 import { paneAt } from './phone.js';
 import { CardMeta } from './props.jsx';
 import Sheet from './Sheet.jsx';
@@ -127,12 +128,7 @@ function PhoneCard({ project, workspace, onMove }) {
     <div className={`card phone-card ${project.blocked ? 'blocked' : ''} ${project.maintenance ? 'maintenance' : ''}`}>
       <a className="phone-card-link" href={`#/p/${encodeURIComponent(project.id)}`}>
         <div className="card-title">{project.title}</div>
-        {project.blocked && (
-          <div className="card-blocked">
-            <strong>⛔ Blocked</strong>
-            {project.blockedReason && <span>: {project.blockedReason}</span>}
-          </div>
-        )}
+        <BlockedFlag project={project} />
         {project.maintenance && (
           <div className="card-maintenance">
             <strong>🔧 In maintenance</strong>

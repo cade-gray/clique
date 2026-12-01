@@ -71,8 +71,9 @@ export default function HelpView({ workspace }) {
             <strong>Tasks</strong> (stories, in agile terms) with owners. Checked-off items move to a history section rather than disappearing.
           </li>
           <li>
-            <strong>Blocked</strong> (red outline), set by hand with a reason, and <strong>Maintenance</strong> (yellow outline), which a Live project
-            goes into on its own while it has an open task.
+            <strong>Blocked</strong> (red outline) and <strong>Maintenance</strong> (yellow outline). Both come from a project's tasks. Click{' '}
+            <strong>⛔ Block</strong> on a task and give the reason, and the project is blocked and lists every reason until those tasks are unblocked
+            or checked off. A Live project is in maintenance while it has an open task.
           </li>
         </ul>
       </section>
@@ -85,8 +86,8 @@ export default function HelpView({ workspace }) {
             account; paste the link back into the task.
           </li>
           <li>
-            <a href="#/workday">Workday</a> lists one person's tasks from every project, for planning a day, with the same schedule, notes and issue buttons as the project page. A{' '}
-            <strong>Potential blocker</strong> label means the project is blocked, which may or may not hold up that task.
+            <a href="#/workday">Workday</a> lists one person's tasks from every project, for planning a day, with the same schedule, notes and issue buttons as the project page. A blocked task shows its reason. A{' '}
+            <strong>Potential blocker</strong> label means the whole project was flagged as blocked by an older version, which may or may not hold up that task.
           </li>
           <li>
             <a href="#/list">List view</a> gives a sortable table of every project, with CSV export and a print layout for reports and audits. Use{' '}

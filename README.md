@@ -21,7 +21,7 @@ Each project is more than a ticket:
 - **Properties** shared by every project (owners, systems, go-live date, priority, or whatever your team needs) show on the card, so the board doubles as an inventory of what's been built.
 - **Pages**: an overview plus as many sub-pages as you like (design, field mapping, runbook, meeting notes), edited Notion-style with markdown that renders as you type, tables, and code blocks with a copy button.
 - **Status updates** keep a dated record of decisions and progress; the latest one shows on the card.
-- **Tasks** (stories, in agile terms) with owners and history, each able to book a working block in Google Calendar, Outlook or any calendar that reads `.ics`, plus a **Blocked** flag and an automatic **Maintenance** flag that stand out on the board.
+- **Tasks** (stories, in agile terms) with owners and history, each able to book a working block in Google Calendar, Outlook or any calendar that reads `.ics`, plus a **Blocked** flag with a reason on each task, which blocks the project, and an automatic **Maintenance** flag. Both stand out on the board.
 - **List view** for a sortable, printable, CSV-exportable view of everything, for management reports or audits.
 
 Everything is stored as plain markdown files on disk (Obsidian-style), so the documentation outlives the tool: it can be read, searched, backed up or put in git without Clique. There is no database and no login yet; everyone who can reach the site edits the same board.
@@ -182,8 +182,6 @@ groups:                      # optional; group ids from workspace.yaml
 repos:                       # optional; the GitHub repositories for this project's issues
   - https://github.com/acme/website
 order: 0                     # position within the column
-blocked: true                # optional; shows a red outline on the card
-blockedReason: Waiting on design sign-off
 subtasks:                    # shown as "Tasks" in the app
   - text: Draft wireframes
     done: true
@@ -191,6 +189,10 @@ subtasks:                    # shown as "Tasks" in the app
     owners: [Sam]            # optional, any number per task
     doc: wireframe-notes     # optional; the page in this folder written for this task
     issue: https://github.com/acme/website/issues/12   # optional; the GitHub issue linked to this task
+  - text: Visual design
+    done: false
+    blocked: true            # optional, open tasks only; blocks the project (red outline on the card)
+    blockedReason: Waiting on design sign-off   # optional; shows on the task and on the project
 updates:                     # status updates, oldest first
   - id: a1b2c3d4
     at: 2026-10-02T15:00:00.000Z
@@ -215,14 +217,14 @@ Property, status and task changes save immediately. Each property and the status
 ## Features
 
 - **Perspectives** (board, list and stats): a row of buttons, one per group plus **All groups**, shows just that group's projects, including those shared with other groups. The choice is shared by all three pages and remembered in the browser, and it leaves your filters alone. A project created on the board starts in the group you're viewing. On Stats, history follows the projects a group has now, so a deleted project's history only counts under **All groups**.
-- **Filters** (board and list view): **+ Filter** adds a filter on status, group, person (owns the project or one of its tasks), flags (blocked / in maintenance), or any select, multi-select, people, checkbox or date property. Each filter is a chip with a checkbox per value and a count of matching projects; checking several values in one filter shows projects with any of them, and separate filters must all match. A status filter on the board hides the other columns. Filters are shared by both views and remembered in the browser.
-- **List view**: every project in a sortable table (status, group, blocked + reason, each property, task progress, last updated) with each project's tasks (with owners) listed beneath it. **Columns** picks which columns show and whether to list tasks, finished tasks and task owners, so a report can be trimmed for management; the choice is remembered in the browser. **Export CSV** downloads exactly what is shown (opens in Excel/Sheets); with tasks on, there is one row per task that repeats the project columns, so it can be filtered or pivoted. **Print / PDF** gives a clean light-themed report of the same, with a line saying which filters were applied.
+- **Filters** (board and list view): **+ Filter** adds a filter on status, group, person (owns the project or one of its tasks), flags (blocked by a task / in maintenance), or any select, multi-select, people, checkbox or date property. Each filter is a chip with a checkbox per value and a count of matching projects; checking several values in one filter shows projects with any of them, and separate filters must all match. A status filter on the board hides the other columns. Filters are shared by both views and remembered in the browser.
+- **List view**: every project in a sortable table (status, group, blocked + every reason, each property, task progress, last updated) with each project's tasks (with owners) listed beneath it. **Columns** picks which columns show and whether to list tasks, finished tasks and task owners, so a report can be trimmed for management; the choice is remembered in the browser. **Export CSV** downloads exactly what is shown (opens in Excel/Sheets); with tasks on, there is one row per task that repeats the project columns, so it can be filtered or pivoted. **Print / PDF** gives a clean light-themed report of the same, with a line saying which filters were applied.
 - **Board view**: columns are statuses; drag cards between and within columns (with filters on, a dropped card lands next to the visible card it was dropped by); search titles and filter as above; card shows properties and task progress.
 - **Project pages**: an overview plus any number of sub-pages from the sidebar, in two sections: **Wiki** for the project's general docs and **Task notes** for pages written for a specific task. On a phone these are two rows of chips on the Docs tab.
 - **Task notes**: **📝 Add notes** on a task creates a page named after it and opens it. A task has one page of notes at most, so the button then becomes a **📝 Notes** link to it, and the page says which task it belongs to. Its **Summary** box becomes the description when you schedule the task or create an issue from it, followed by a link back to Clique; a task without one gets just the link. The link is the `doc` field on the task, so it survives rewording, reordering and checking off. Deleting a task keeps its notes, which move to the Wiki section; deleting the notes frees the task to have new ones.
 - **Editor** ([Milkdown Crepe](https://milkdown.dev)): live markdown, `/` menu for headings, lists, task lists, tables, quotes, code blocks (syntax highlighting, language picker, copy button), images and math.
 - **Status updates**: a comment-style timeline on each project (`updates` in the frontmatter, newest first, with an optional name). The latest update shows on the board card and in the list view and CSV.
-- **Blocked**: tick Blocked on a project to outline its card in red; an optional reason shows on the card (`blocked` / `blockedReason` in the frontmatter).
+- **Blocked**: click **⛔ Block** on an open task and type why. The task gets a red outline, and its project is blocked: the card gets a red outline and lists the reasons. Like maintenance, a project is never blocked by hand. It is blocked while any of its open tasks is, and it clears when the last blocked task is unblocked or checked off. Tasks with the same reason share one line. One reason shows on the same line as the flag, and several show as a list. A card names the task behind a reason, or counts the tasks when there are several. The project page and list view always name every task. The flag and reason are stored on the task (`blocked` / `blockedReason` under `subtasks:`), and checking a task off clears them. Projects blocked as a whole by a version before 2.1 stay blocked until they're moved over. See [Migrating blocked projects to blocked tasks](docs/migrating-blocked-to-tasks.md).
 - **Maintenance**: a project in the **Live** column is in maintenance whenever it has an open task, and its card is outlined in yellow. There is nothing to tick: adding a task to a live project puts it into maintenance, and checking off the last one takes it out again. The reason shows next to the flag — the task's own text, or `3 tasks open` once there is more than one — on the card, the project page, the list view and the CSV. A project that is both blocked and in maintenance gets a yellow outline with a red one around it. Maintenance is worked out from the tasks rather than stored, so it is never in the frontmatter, and a `maintenance:` line left by an older version is ignored and dropped the next time the project is saved.
 - **Groups**: define teams and their people under Configuration. Pick a project's group when creating it on the board (the perspective you're in, or else the last one you used, is preselected), and add more on the project page. Owner fields on the project and its tasks then open a dropdown of those groups' members; other people show up as you type, and any other name can still be typed in. The groups show on the card and as a column in the list view and CSV.
 - **Tasks**: add from the box under the list with Enter or **Add** (always shown on a phone), check off, edit inline, drag to reorder (a blue line shows where the task will land), assign multiple owners. Checked-off tasks move to a collapsed History section. (They are stored under the `subtasks` frontmatter key.) **📅 Schedule** books time to work on one: it offers Google Calendar and Outlook on the web, which open a pre-filled draft, or a `.ics` download for desktop Outlook, Apple Calendar and the rest. The block starts as an hour at 9am tomorrow and is meant to be dragged to a free slot in the calendar itself, where the day's conflicts are visible. Nothing is saved in Clique, so it never claims to know what your calendar actually holds.
@@ -272,6 +274,8 @@ Notes:
 - Columns are matched by their header names, not their positions, so exports from both the classic and the new Planner work.
 
 ## Version
+
+> **Upgrading to 2.1:** blocking has moved from projects onto tasks. Projects blocked by an earlier version stay blocked until you move them over. See [Migrating blocked projects to blocked tasks](docs/migrating-blocked-to-tasks.md).
 
 The current version is **2.0.0**. There's no migration step to run from 1.x, but these changes matter if you rely on the old behavior:
 

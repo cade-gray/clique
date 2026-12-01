@@ -4,7 +4,7 @@ import { navigate } from '../App.jsx';
 import { Tag, formatDateTime, timeAgo } from './props.jsx';
 import ScheduleButton from './ScheduleButton.jsx';
 import { AddNotes, IssueLink, TaskDoc, TaskIssue } from './TaskLinks.jsx';
-import { findTask, tasksFor, withTask, workdayPeople } from './workday.js';
+import { findTask, legacyBlock, tasksFor, withTask, workdayPeople } from './workday.js';
 
 const POLL_MS = 30000;
 const PERSON_KEY = 'clique-workday-person';
@@ -162,9 +162,11 @@ function WorkdayTask({ task, workspace, error, onAddNotes, onIssue }) {
         <a href={`#/p/${encodeURIComponent(project.id)}`}>{project.title}</a>
         <span>{workspace.columns.find((c) => c.id === project.status)?.name}</span>
         {task.doneAt && <span title={formatDateTime(task.doneAt)}>{timeAgo(task.doneAt)}</span>}
+        {task.blocked && <Tag color="red">⛔ Blocked</Tag>}
         {task.potentialBlocker && <Tag color="orange">Potential blocker</Tag>}
       </div>
-      {task.potentialBlocker && project.blockedReason && <div className="workday-reason">Project blocked: {project.blockedReason}</div>}
+      {task.blocked && task.blockedReason && <div className="workday-reason blocked">{task.blockedReason}</div>}
+      {task.potentialBlocker && legacyBlock(project) && <div className="workday-reason">Project blocked: {legacyBlock(project)}</div>}
       {task.done ? (
         <div className="workday-actions">
           {task.doc && <TaskDoc page={{ id: task.doc, title: task.text }} base={projectLink} />}

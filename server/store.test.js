@@ -281,22 +281,81 @@ test('status always resolves to a real column, defaulting to backlog', async () 
   assert.equal((await store.listProjects())[0].status, 'backlog');
 });
 
-test('blocked flag carries an optional reason that clears when unblocked', async () => {
+test('a blocked task blocks its project, and the reasons bubble up grouped', async () => {
   const store = await freshStore();
   const p = await store.createProject({ title: 'Stuck' });
-  assert.equal(p.blocked, false);
-  await store.updateProject(p.id, { blockedReason: 'ignored while not blocked' });
-  assert.equal((await store.getProject(p.id)).blockedReason, '');
-  await store.updateProject(p.id, { blocked: true });
-  await store.updateProject(p.id, { blockedReason: '  Waiting on design ' });
-  let got = await store.getProject(p.id);
-  assert.deepEqual([got.blocked, got.blockedReason], [true, 'Waiting on design']);
-  assert.equal((await store.listProjects())[0].blockedReason, 'Waiting on design');
-  await store.updateProject(p.id, { blocked: false });
-  got = await store.getProject(p.id);
+  assert.deepEqual([p.blocked, p.blockers, p.blockedReason], [false, [], '']);
+
+  let got = await store.updateProject(p.id, {
+    subtasks: [
+      { text: 'Rotate the key', blocked: true, blockedReason: '  Waiting on   vendor ' },
+      { text: 'Write the runbook' },
+      { text: 'Deploy', blocked: true, blockedReason: 'waiting on vendor' },
+      { text: 'Load test', blocked: true },
+      { text: 'Go live', blocked: true, blockedReason: 'Security review' },
+    ],
+  });
+  assert.equal(got.blocked, true);
+  // Same reason (any case) is said once; reasons in task order; tasks with no reason last.
+  assert.deepEqual(got.blockers, [
+    { reason: 'Waiting on vendor', tasks: ['Rotate the key', 'Deploy'] },
+    { reason: 'Security review', tasks: ['Go live'] },
+    { reason: '', tasks: ['Load test'] },
+  ]);
+  assert.equal(got.blockedReason, 'Waiting on vendor (Rotate the key, Deploy); Security review (Go live); Load test (no reason given)');
+  assert.deepEqual((await store.listProjects())[0].blockers, got.blockers);
+  // The flag and reason are kept on the task itself.
+  assert.deepEqual(got.subtasks[0], { text: 'Rotate the key', done: false, blocked: true, blockedReason: 'Waiting on vendor' });
+  assert.equal('blocked' in got.subtasks[1], false);
+
+  // Checking a blocked task off clears its flag; the last one unblocks the project.
+  got = await store.updateProject(p.id, {
+    subtasks: got.subtasks.map((t) => ({ ...t, done: t.text !== 'Write the runbook' })),
+  });
+  assert.deepEqual([got.blocked, got.blockers], [false, []]);
+  assert.equal(got.subtasks.some((t) => t.blocked || t.blockedReason), false);
+  // A reason without the flag is not kept either.
+  got = await store.updateProject(p.id, { subtasks: [{ text: 'Write the runbook', blockedReason: 'stray' }] });
+  assert.deepEqual(got.subtasks, [{ text: 'Write the runbook', done: false }]);
+  assert.doesNotMatch(await fs.readFile(store.projectFile(p.id), 'utf8'), /blocked/);
+});
+
+test('a project can no longer be blocked as a whole', async () => {
+  const store = await freshStore();
+  const p = await store.createProject({ title: 'Stuck' });
+  await assert.rejects(store.updateProject(p.id, { blocked: true }), (e) => e.status === 400);
+  // An older client's reason is ignored rather than stored.
+  const got = await store.updateProject(p.id, { blockedReason: 'Waiting on design' });
   assert.deepEqual([got.blocked, got.blockedReason], [false, '']);
-  const file = await fs.readFile(path.join(store.projectsDir, p.id, 'index.md'), 'utf8');
-  assert.doesNotMatch(file, /blocked/);
+  assert.doesNotMatch(await fs.readFile(store.projectFile(p.id), 'utf8'), /blocked/);
+});
+
+test('a project blocked as a whole by an older version stays blocked until it is cleared', async () => {
+  const store = await freshStore();
+  const p = await store.createProject({ title: 'Stuck' });
+  const file = store.projectFile(p.id);
+  const legacy = (await fs.readFile(file, 'utf8')).replace(/^subtasks: \[\]$/m, 'blocked: true\nblockedReason: Waiting on design\nsubtasks: []');
+  await fs.writeFile(file, legacy);
+
+  let got = await store.getProject(p.id);
+  assert.deepEqual(got.blockers, [{ reason: 'Waiting on design', tasks: [], project: true }]);
+  assert.equal(got.blockedReason, 'Waiting on design');
+  assert.equal('blocked' in got.properties, false);
+
+  // Other edits leave it alone, and it is listed ahead of any blocked task.
+  got = await store.updateProject(p.id, { subtasks: [{ text: 'Sign-off', blocked: true, blockedReason: 'Waiting on design' }] });
+  assert.deepEqual(got.blockers, [
+    { reason: 'Waiting on design', tasks: [], project: true },
+    { reason: 'Waiting on design', tasks: ['Sign-off'] },
+  ]);
+
+  // Clearing it leaves the project blocked by its task alone.
+  got = await store.updateProject(p.id, { blocked: false });
+  assert.deepEqual(got.blockers, [{ reason: 'Waiting on design', tasks: ['Sign-off'] }]);
+  // A task named after its reason, as "Move to a new task" makes, isn't named twice.
+  got = await store.updateProject(p.id, { subtasks: [{ text: 'Waiting on design', blocked: true, blockedReason: 'Waiting on design' }] });
+  assert.equal(got.blockedReason, 'Waiting on design');
+  assert.doesNotMatch(await fs.readFile(file, 'utf8'), /^blocked/m);
 });
 
 test('listProjects can include full subtasks', async () => {
@@ -377,7 +436,7 @@ test('a live project with open tasks is in maintenance, and says which ones', as
   assert.deepEqual([p.maintenance, p.maintenanceReason], [false, '']);
 
   // One open task: the task itself is the reason.
-  let got = await store.updateProject(p.id, { subtasks: [{ text: 'Refund webhook retries' }], blocked: true });
+  let got = await store.updateProject(p.id, { subtasks: [{ text: 'Refund webhook retries', blocked: true }] });
   assert.deepEqual([got.maintenance, got.maintenanceReason, got.blocked], [true, 'Refund webhook retries', true]);
 
   // More than one, and the count is the reason instead.
