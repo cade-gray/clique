@@ -1,13 +1,33 @@
+// With sign-in on (server/auth.js), the browser holds the cg_session cookie login.cadegray.dev
+// set on .cadegray.dev and sends it with every request. A write must also echo the readable
+// cg_csrf cookie in X-CSRF-Token. With sign-in off neither cookie exists and nothing changes.
+function csrfToken() {
+  const m = /(?:^|;\s*)cg_csrf=([^;]*)/.exec(document.cookie);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+// The session ended while the board was open (signed out in another tab, say): the next
+// request sends the visitor to sign in and back to the same place.
+function signIn(login) {
+  location.assign(`${login.replace(/\/+$/, '')}/?redirect_uri=${encodeURIComponent(location.href)}`);
+  return new Promise(() => {});
+}
+
 // All requests are relative so the app works under an IIS virtual directory.
 // A File/Blob body is sent as-is with its own type; anything else is sent as JSON.
 async function request(method, url, body) {
   const raw = body instanceof Blob;
+  const headers = {};
+  if (body) headers['Content-Type'] = raw ? body.type || 'application/octet-stream' : 'application/json';
+  const csrf = method === 'GET' ? '' : csrfToken();
+  if (csrf) headers['X-CSRF-Token'] = csrf;
   const res = await fetch(`api/${url}`, {
     method,
-    headers: body ? { 'Content-Type': raw ? body.type || 'application/octet-stream' : 'application/json' } : undefined,
+    headers,
     body: body ? (raw ? body : JSON.stringify(body)) : undefined,
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && data.code === 'signed_out' && data.login) return signIn(data.login);
   if (!res.ok) {
     const err = new Error(data.error || res.statusText);
     err.status = res.status;
@@ -29,6 +49,7 @@ export const GRAVEYARD_STATUS = 'graveyard';
 export const SUMMARY_MAX = 2000;
 
 export const api = {
+  me: () => request('GET', 'me'),
   workspace: () => request('GET', 'workspace'),
   saveWorkspace: (ws) => request('PUT', 'workspace', ws),
 

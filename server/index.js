@@ -4,11 +4,18 @@ import { fileURLToPath } from 'node:url';
 import { Store, HttpError } from './store.js';
 import { computeStats } from './stats.js';
 import { parsePlannerWorkbook, plannerTargets, importPlannerTasks } from './planner.js';
+import { requireAdmin, Verifier } from './auth.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // A relative DATA_DIR is resolved from the app folder, not the process working directory,
 // so it means the same thing under IIS, a service manager, or a terminal.
 const store = new Store(path.resolve(root, process.env.DATA_DIR || 'data'));
+
+// Sign-in through login.cadegray.dev (server/auth.js). Unset AUTH_API_URL leaves Clique open,
+// as it was before: fine for local development or IIS with Windows Authentication, never for
+// a site on the internet.
+const authApiUrl = (process.env.AUTH_API_URL || '').trim();
+const loginUrl = authApiUrl ? (process.env.LOGIN_URL || 'https://login.cadegray.dev').trim() : null;
 
 const app = express();
 app.use(express.json({ limit: '5mb' }));
@@ -20,6 +27,9 @@ api.use((req, res, next) => {
   req.body ??= {};
   next();
 });
+
+// Who is signed in, for the app to show. null when sign-in is off (AUTH_API_URL unset).
+api.get('/me', h((req) => ({ user: req.user ? { username: req.user.username } : null, login: loginUrl })));
 
 api.get('/workspace', h(() => store.getWorkspace()));
 api.put('/workspace', h((req) => store.saveWorkspace(req.body)));
@@ -117,6 +127,12 @@ app.get(`${base}/health`, async (req, res) => {
   }
 });
 
+if (authApiUrl) {
+  app.use(base || '/', requireAdmin({ verifier: new Verifier(authApiUrl), loginUrl, apiPrefix: '/api' }));
+  console.log(`Sign-in required: admins of ${authApiUrl}, signing in at ${loginUrl}`);
+} else {
+  console.warn('AUTH_API_URL is not set, so anyone who can reach Clique can read and edit it.');
+}
 app.use(`${base}/api`, api);
 app.use(base || '/', express.static(path.join(root, 'dist')));
 
