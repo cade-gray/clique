@@ -41,6 +41,8 @@ function useTheme() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
   const apply = useCallback((next, persist) => {
     document.documentElement.dataset.theme = next;
+    // Keep in step with --bg in styles.css and the theme-color set in index.html.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#191919' : '#f7f7f5');
     setTheme(next);
     if (persist) {
       try {

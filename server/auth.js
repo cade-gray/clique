@@ -142,6 +142,16 @@ function page(res, status, title, body) {
     );
 }
 
+// What installing Clique as an app needs before anyone has signed in. Browsers fetch the
+// manifest and the home-screen icons without cookies, so behind sign-in they would get a 401
+// and the app could not be installed. None of it says anything about the board.
+export const PUBLIC_FILES = ['/manifest.webmanifest', '/sw.js'];
+export const PUBLIC_PREFIXES = ['/icons/'];
+
+const isPublic = (req) =>
+  (req.method === 'GET' || req.method === 'HEAD') &&
+  (PUBLIC_FILES.includes(req.path) || PUBLIC_PREFIXES.some((p) => req.path.startsWith(p) && !req.path.includes('..')));
+
 // Express middleware guarding everything it is mounted in front of.
 //   apiPrefix: requests under it always get JSON answers (e.g. "/api").
 export function requireAdmin({ verifier, loginUrl, apiPrefix = '/api', log = console }) {
@@ -149,6 +159,7 @@ export function requireAdmin({ verifier, loginUrl, apiPrefix = '/api', log = con
   const signInUrl = (req) => `${login}/?redirect_uri=${encodeURIComponent(publicUrl(req))}`;
 
   return async (req, res, next) => {
+    if (isPublic(req)) return next();
     const cookies = parseCookies(req.get('cookie'));
     const { token, fromCookie } = credential(req, cookies);
     const asPage = wantsPage(req, apiPrefix);
