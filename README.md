@@ -26,6 +26,18 @@ Each project is more than a ticket:
 
 Everything is stored as plain markdown files on disk (Obsidian-style), so the documentation outlives the tool: it can be read, searched, backed up or put in git without Clique. There is no database. Clique has no accounts of its own: on its own it is open to everyone who can reach it, and the hosted copy signs people in through login.cadegray.dev (see [Sign-in](#sign-in-through-logincadegraydev)). Everyone who gets in edits the same board.
 
+## Install it as an app
+
+Clique is a progressive web app, so it can be installed and opens in its own window, with no browser bar, like any other app:
+
+- **iPhone or iPad (Safari):** Share → **Add to Home Screen**.
+- **Android (Chrome):** menu → **Install app** (or **Add to Home screen**).
+- **Mac or PC (Chrome or Edge):** the install icon at the right of the address bar, or menu → **Install Clique**. On a Mac, Safari's File → **Add to Dock** does the same.
+
+What makes it installable lives in `public/`: `manifest.webmanifest`, the icons in `public/icons/` and the service worker `sw.js`. The service worker loads pages from the network first, so a deploy shows straight away, and keeps the built JS and CSS (`assets/`, whose names change with every build) so the app opens fast. It never stores the board: `/api` and attachments always go to the server, so an installed copy without a connection opens but can't show projects. The icon's source is `public/icons/icon.svg`; after changing it, run `sh scripts/render-icons.sh` on a Mac with Chrome to redraw the PNGs. A phone keeps the icon it saw when the app was added, so remove and re-add it to see a new one.
+
+With sign-in on, the manifest, `sw.js` and `icons/` are served without signing in, because browsers fetch them without cookies when installing. Everything else still needs a signed-in admin, and the installed app signs in through login.cadegray.dev like the browser does.
+
 ## Run it
 
 Requires Node.js 20.19+ (22 LTS recommended).
@@ -720,8 +732,8 @@ Google, so being signed in is not enough. It works the same way as wishlist-api:
    60 seconds) and lets the request through if the user is an admin. A regular account sees
    a "No access" page with a link to switch account.
 
-Every page, asset and `/api` request is checked; only `/health` stays open, for the deploy's
-health check. API requests answer `401 {"code":"signed_out"}` (the app then goes to the
+Every page, asset and `/api` request is checked. Only `/health` (for the deploy's health
+check) and what installing the app needs (`manifest.webmanifest`, `sw.js`, `icons/`) stay open. API requests answer `401 {"code":"signed_out"}` (the app then goes to the
 sign-in page), `403 {"code":"not_admin"}`, or `502 {"code":"auth_unavailable"}` when
 admin-site-api can't be reached. A cookie-authenticated write must echo the `cg_csrf` cookie
 in `X-CSRF-Token`, which `src/api.js` does. Scripts can send

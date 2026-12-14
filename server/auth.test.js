@@ -114,9 +114,15 @@ test('a signed-out page load is sent to sign in and back', async () => {
   });
 });
 
-test('/health stays open', async () => {
+test('/health and the files installing the app needs stay open', async () => {
   await withServer(async (base) => {
     assert.equal((await go(base, '/health')).status, 200);
+    // Nothing serves these in the test app, so getting past sign-in shows up as a 404.
+    for (const path of ['/manifest.webmanifest', '/sw.js', '/icons/icon-192.png'])
+      assert.equal((await go(base, path)).status, 404, path);
+    assert.equal((await go(base, '/manifest.webmanifest', { method: 'POST' })).status, 401);
+    assert.equal((await go(base, '/icons/../api/items')).status, 401);
+    assert.equal((await go(base, '/manifest.webmanifest.js')).status, 401);
   });
 });
 

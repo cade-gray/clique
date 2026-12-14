@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Clique's icon: a board of three columns of cards, in neutral glass on true black.
+       Full bleed and kept inside the central 80% circle, so it works as a maskable icon too.
+       Rendered to PNG by scripts/render-icons.sh. -->
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="col" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.13"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.45"/>
+      <stop offset="0.35" stop-color="#fff" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.78"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7aa9f5"/>
+      <stop offset="1" stop-color="#4a86ea"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#000"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <g transform="translate(256 256) scale(1.1) translate(-256 -256)">
+  <g stroke="url(#edge)" stroke-width="2" fill="url(#col)">
+    <rect x="118" y="132" width="84" height="248" rx="20"/>
+    <rect x="214" y="132" width="84" height="248" rx="20"/>
+    <rect x="310" y="132" width="84" height="248" rx="20"/>
+  </g>
+  <g fill="url(#card)">
+    <rect x="128" y="144" width="64" height="44" rx="10"/>
+    <rect x="128" y="196" width="64" height="44" rx="10"/>
+    <rect x="128" y="248" width="64" height="44" rx="10"/>
+    <rect x="224" y="196" width="64" height="44" rx="10"/>
+    <rect x="320" y="144" width="64" height="44" rx="10"/>
+  </g>
+  <rect x="224" y="144" width="64" height="44" rx="10" fill="url(#accent)"/>
+  </g>
+</svg>
