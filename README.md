@@ -24,7 +24,7 @@ Each project is more than a ticket:
 - **Tasks** (stories, in agile terms) with owners and history, each able to book a working block in Google Calendar, Outlook or any calendar that reads `.ics`, plus a **Blocked** flag with a reason on each task, which blocks the project, and an automatic **Maintenance** flag. Both stand out on the board.
 - **List view** for a sortable, printable, CSV-exportable view of everything, for management reports or audits.
 
-Everything is stored as plain markdown files on disk (Obsidian-style), so the documentation outlives the tool: it can be read, searched, backed up or put in git without Clique. There is no database and no login yet; everyone who can reach the site edits the same board.
+Everything is stored as plain markdown files on disk (Obsidian-style), so the documentation outlives the tool: it can be read, searched, backed up or put in git without Clique. There is no database. Clique has no accounts of its own: on its own it is open to everyone who can reach it, and the hosted copy signs people in through login.cadegray.dev (see [Sign-in](#sign-in-through-logincadegraydev)). Everyone who gets in edits the same board.
 
 ## Run it
 
@@ -294,7 +294,7 @@ There's no migration step to run from 1.x, but these changes matter if you rely 
 
 ### Before you deploy anywhere
 
-- **There is no login.** Anyone who can reach the site can read and edit everything. Keep it on an internal network, behind a VPN, or put authentication in front of it (each section below says how). Don't expose it to the public internet as-is.
+- **There is no login unless you turn one on.** Without `AUTH_API_URL`, anyone who can reach the site can read and edit everything. Use the cadegray.dev sign-in below, keep it on an internal network or VPN, or put authentication in front of it (each section below says how). Don't expose it to the public internet open.
 - **It is a single process with files on disk.** Run exactly one instance, and keep `DATA_DIR` on storage that survives restarts and redeploys. Don't scale it out behind a load balancer.
 - **Build first.** The server serves the built `dist/` folder. Run `npm run build` (this needs the dev dependencies, so use `npm ci`, not `npm ci --omit=dev`, on the machine that builds). To run without build tools on the server, build elsewhere, copy `dist/` over, and run `npm ci --omit=dev` there.
 
@@ -641,7 +641,8 @@ sudo install -d -o 1000 -g 1000 /srv/clique/data
 ```
 
 `/srv/clique/.env` is the only thing that runs on the droplet and is not in git. Clique has no
-secrets of its own (no database, no login), so it holds configuration only. `docker compose`
+secrets of its own (no database, and the sign-in is checked against admin-site-api), so it
+holds configuration only. `docker compose`
 reads it as `deploy`, so `deploy` has to own it:
 
 ```bash
@@ -651,6 +652,8 @@ PORT=3000
 DATA_DIR=/data
 BASE_PATH=
 TAG=latest
+AUTH_API_URL=https://admin-api.cadegray.dev
+LOGIN_URL=https://login.cadegray.dev
 EOF
 sudo chown deploy:deploy /srv/clique/.env
 sudo chmod 600 /srv/clique/.env
@@ -677,14 +680,12 @@ rm -rf /tmp/clique-seed
 **3. DNS and Caddy**
 
 Point an A record for `clique.cadegray.dev` at the droplet, then add the site block to
-`/etc/caddy/Caddyfile`. **Clique has no login, so put a password in front of it** — anyone who
-can reach the site can edit every project. Generate the hash with `caddy hash-password`:
+`/etc/caddy/Caddyfile`. Sign-in is Clique's own job (`AUTH_API_URL` in `.env`, see
+[Sign-in](#sign-in-through-logincadegraydev)), so Caddy only proxies. Don't add `basic_auth`
+here: its prompt would come before the sign-in page.
 
 ```caddy
 clique.cadegray.dev {
-    basic_auth {
-        team <paste-the-hash-here>
-    }
     reverse_proxy localhost:3007
     encode zstd gzip
     header {
@@ -704,6 +705,39 @@ port on `127.0.0.1:3007`, not `0.0.0.0`: Docker writes its own iptables rules, s
 port would be reachable over plain HTTP from the internet, around both Caddy and ufw. For real
 per-user sign-in, keep the droplet off the public internet and reach it over Tailscale or
 WireGuard instead.
+
+#### Sign-in through login.cadegray.dev
+
+With `AUTH_API_URL` set, Clique only lets in **admins** of the cadegray.dev sign-in
+(`users.is_admin` in admin-site-api's auth_db). Anyone can make a regular account there with
+Google, so being signed in is not enough. It works the same way as wishlist-api:
+
+1. A visitor with no session opens `https://clique.cadegray.dev/...` and is sent to
+   `https://login.cadegray.dev/?redirect_uri=<that address>`.
+2. Signing in there sets the `cg_session` cookie on `.cadegray.dev`, and login-site sends them
+   back. The browser now sends that cookie to Clique too.
+3. Clique asks admin-site-api's `GET /me` who the token belongs to (answers are cached for
+   60 seconds) and lets the request through if the user is an admin. A regular account sees
+   a "No access" page with a link to switch account.
+
+Every page, asset and `/api` request is checked; only `/health` stays open, for the deploy's
+health check. API requests answer `401 {"code":"signed_out"}` (the app then goes to the
+sign-in page), `403 {"code":"not_admin"}`, or `502 {"code":"auth_unavailable"}` when
+admin-site-api can't be reached. A cookie-authenticated write must echo the `cg_csrf` cookie
+in `X-CSRF-Token`, which `src/api.js` does. Scripts can send
+`Authorization: Bearer <token>` instead, with no CSRF token. `GET /api/me` says who is
+signed in.
+
+| Variable | Purpose |
+| --- | --- |
+| `AUTH_API_URL` | admin-site-api, e.g. `https://admin-api.cadegray.dev`. Unset turns sign-in off and leaves Clique open (local development, IIS). |
+| `LOGIN_URL` | The sign-in page, default `https://login.cadegray.dev` |
+
+Once, outside this repo: add `https://clique.cadegray.dev` to login-site's
+`VITE_ALLOWED_REDIRECTS` repo variable and redeploy login-site, or it refuses to send people
+back here. admin-site-api needs no change, because Clique calls `/me` from the server, not
+the browser. To give someone access:
+`UPDATE users SET is_admin = true WHERE username = '...';` in auth_db.
 
 **4. First deploy**
 
