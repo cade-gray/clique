@@ -95,12 +95,13 @@ export class Verifier {
   }
 }
 
+// Only a Bearer header counts. Any other Authorization header, such as the Basic one a
+// browser repeats on every request once a proxy's password prompt has been answered, is not
+// ours and is ignored, so the session cookie is still read. Treating it as a failed credential
+// sent signed-in visitors to login.cadegray.dev and straight back, round and round.
 function credential(req, cookies) {
-  const header = req.get('authorization');
-  if (header) {
-    const m = /^Bearer\s+(.+)$/i.exec(header);
-    return { token: m ? m[1].trim() : '', fromCookie: false };
-  }
+  const m = /^Bearer\s+(.+)$/i.exec(req.get('authorization') ?? '');
+  if (m) return { token: m[1].trim(), fromCookie: false };
   return { token: cookies[SESSION_COOKIE] ?? '', fromCookie: true };
 }
 

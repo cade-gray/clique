@@ -39,11 +39,12 @@ async function withServer(fn) {
   }
 }
 
-const go = (base, path, { method = 'GET', cookie, csrf, bearer, html } = {}) => {
+const go = (base, path, { method = 'GET', cookie, csrf, bearer, basic, html } = {}) => {
   const headers = {};
   if (cookie) headers.Cookie = cookie;
   if (csrf) headers['X-CSRF-Token'] = csrf;
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
+  if (basic) headers.Authorization = `Basic ${btoa('team:password')}`;
   headers.Accept = html ? 'text/html,application/xhtml+xml' : 'application/json';
   return fetch(base + path, { method, headers, redirect: 'manual' });
 };
@@ -62,6 +63,8 @@ test('API requests answer with the reason they were refused', async () => {
       ['regular account', { cookie: 'cg_session=regular-token' }, 403, 'not_admin'],
       ['admin bearer', { bearer: 'admin-token' }, 200],
       ['header wins over cookie', { cookie: 'cg_session=admin-token', bearer: 'regular-token' }, 403, 'not_admin'],
+      ['Basic header falls back to the cookie', { cookie: 'cg_session=admin-token', basic: true }, 200],
+      ['Basic header alone is signed out', { basic: true }, 401, 'signed_out'],
       ['auth answers 500', { bearer: 'broken' }, 502, 'auth_unavailable'],
       ['auth unreachable', { bearer: 'unreachable' }, 502, 'auth_unavailable'],
     ];
@@ -101,6 +104,10 @@ test('a signed-out page load is sent to sign in and back', async () => {
     const regular = await go(base, '/', { html: true, cookie: 'cg_session=regular-token' });
     assert.equal(regular.status, 403);
     assert.match(await regular.text(), /someone@gmail\.com/);
+
+    // Behind a proxy's password prompt the browser adds a Basic header to every request.
+    const behindBasic = await go(base, '/', { html: true, cookie: 'cg_session=admin-token', basic: true });
+    assert.equal(behindBasic.status, 200);
 
     const ok = await go(base, '/', { html: true, cookie: 'cg_session=admin-token' });
     assert.equal(await ok.text(), 'board');
