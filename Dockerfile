@@ -9,7 +9,10 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY vite.config.js index.html ./
 COPY src ./src
-RUN npm run build
+# The app manifest, icons and service worker. Vite copies public/ into dist/ as is.
+COPY public ./public
+RUN npm run build \
+ && test -f dist/manifest.webmanifest && test -f dist/sw.js && test -f dist/icons/apple-touch-icon.png
 
 # Production dependencies only (Express and yaml), installed from the same lockfile.
 FROM node:24-alpine AS deps
