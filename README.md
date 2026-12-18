@@ -287,7 +287,15 @@ Notes:
 
 ## Version
 
-The current version is **2.1.0**.
+The current version is **2.2.0**.
+
+### From 2.1
+
+Nothing needs to run on upgrade, and project files are unchanged. What's new:
+
+- **Sign-in:** setting `AUTH_API_URL` signs people in through login.cadegray.dev and lets in admins only (see [Sign-in](#sign-in-through-logincadegraydev)). Without it, Clique stays open, as before.
+- **Installable app:** Clique can be added to a phone's home screen or installed on a computer (see [Install it as an app](#install-it-as-an-app)).
+- **Editing from the list view and Workday:** a side panel edits a project's summary, tasks, status and updates without leaving the list, and tasks can be checked off where they're listed. Workday lists blocked tasks after the rest.
 
 ### From 2.0
 
