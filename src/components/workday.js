@@ -28,7 +28,7 @@ export function withTask(items, index, fields) {
   return items.map((t, i) => (i === index ? { ...t, ...fields } : t));
 }
 
-// Open tasks follow the board: column by column, then each project's own order. A task carries its
+// Open tasks follow the board: column by column, then each project's own order, with blocked ones last. A task carries its
 // own `blocked` flag and reason. `potentialBlocker` is only for a project still blocked as a whole
 // by a version before 2.1: that may have nothing to do with this task, and a finished task can't
 // be held up by it.
@@ -42,8 +42,10 @@ export function tasksFor(person, projects, workspace) {
         .map((t, i) => ({ ...t, key: `${p.id}/${i}`, project: p, potentialBlocker: !t.done && !t.blocked && legacyBlock(p) !== null }))
         .filter((t) => (t.owners ?? []).some((o) => lower(o) === name)),
     );
+  // Blocked tasks go last: the ones that can be worked on today come first. The sort is stable,
+  // so each half keeps the board order.
   return {
-    open: rows.filter((t) => !t.done),
+    open: rows.filter((t) => !t.done).sort((a, b) => Boolean(a.blocked) - Boolean(b.blocked)),
     done: rows.filter((t) => t.done).sort((a, b) => String(b.doneAt ?? '').localeCompare(String(a.doneAt ?? ''))),
   };
 }

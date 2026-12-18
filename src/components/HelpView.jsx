@@ -86,12 +86,15 @@ export default function HelpView({ workspace }) {
             account; paste the link back into the task.
           </li>
           <li>
-            <a href="#/workday">Workday</a> lists one person's tasks from every project, for planning a day, with the same schedule, notes and issue buttons as the project page. A blocked task shows its reason. A{' '}
+            <a href="#/workday">Workday</a> lists one person's tasks from every project, for planning a day, with the same schedule, notes and issue buttons as the project page. Check a task off with its checkbox, or click it to work on its project in a side panel. A blocked task shows
+            its reason and is listed after the rest. A{' '}
             <strong>Potential blocker</strong> label means the whole project was flagged as blocked by an older version, which may or may not hold up that task.
           </li>
           <li>
             <a href="#/list">List view</a> gives a sortable table of every project, with CSV export and a print layout for reports and audits. Use{' '}
-            <strong>Columns</strong> to leave out detail management doesn't need.
+            <strong>Columns</strong> to leave out detail management doesn't need. Tasks under a project can be checked off right in the list, and clicking a
+            row opens that project in a panel beside it, to edit its summary, tasks and status and post an update. <strong>↑ ↓</strong> step to the
+            next project, so a status meeting can go through the whole list there.
           </li>
           <li>
             The <strong>perspective</strong> buttons above the board, list and stats show one group's projects, or all of them. <strong>+ Filter</strong> on the board and list narrows them down by group, person, status, flags or any property. The same filters apply to both views.
