@@ -8,6 +8,7 @@ import { DEFAULT_VIEW, savedView } from './listView.js';
 import Perspectives from './Perspectives.jsx';
 import { groupNames, inPerspective } from './perspective.js';
 import Popover from './Popover.jsx';
+import ProjectPeek from './ProjectPeek.jsx';
 import { CardMeta, PropertyValue, Tag, formatDate, formatDateTime, isEmpty, timeAgo, toPeople } from './props.jsx';
 
 const POLL_MS = 10000;
@@ -68,9 +69,14 @@ export default function ListView({ workspace, filters, onFilters, perspective, o
   const [columnsOpen, setColumnsOpen] = useState(false);
   const columnsRef = useRef(null);
   const phone = usePhone();
+  // The project open in the side panel, if any.
+  const [peekId, setPeekId] = useState(null);
+  const [taskError, setTaskError] = useState(null);
+  const loadRef = useRef(() => {});
 
   useEffect(() => {
     const load = () => api.projects({ subtasks: true }).then(setProjects).catch(() => {});
+    loadRef.current = load;
     load();
     const t = setInterval(() => document.visibilityState === 'visible' && load(), POLL_MS);
     window.addEventListener('focus', load);
@@ -153,6 +159,57 @@ export default function ListView({ workspace, filters, onFilters, perspective, o
     });
   }, [projects, columns, allColumns, query, filters, fields, sort]);
 
+  const peekPosition = rows.findIndex((p) => p.id === peekId);
+  const stepPeek = (by) => {
+    if (!rows.length) return;
+    const at = peekPosition < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, peekPosition + by));
+    setPeekId(rows[at].id);
+  };
+  // The row being edited stays in view as the panel steps through the list.
+  useEffect(() => {
+    if (!peekId) return;
+    const row = document.querySelector(`[data-project="${CSS.escape(peekId)}"]`);
+    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [peekId]);
+
+  // A click anywhere on a row opens it in the panel, except on the links and controls in it.
+  const rowClick = (e, id) => {
+    if (e.target.closest('a, button, input, label, select, textarea') || window.getSelection()?.toString()) return;
+    setPeekId((open) => (open === id ? null : id));
+  };
+
+  // Checking a task off straight from the list. The project is read fresh first, so a task
+  // someone else added since the list last refreshed isn't lost when the task list is saved back.
+  async function toggleTask(p, task, done) {
+    setTaskError(null);
+    setProjects((list) =>
+      list.map((x) => (x.id !== p.id ? x : { ...x, subtasks: { ...x.subtasks, done: x.subtasks.done + (done ? 1 : -1), items: x.subtasks.items.map((t) => (t === task ? { ...t, done } : t)) } })),
+    );
+    try {
+      const fresh = await api.project(p.id);
+      const at = fresh.subtasks.findIndex((t) => t.text === task.text && Boolean(t.done) === !done);
+      if (at < 0) throw new Error('the task was changed by someone else');
+      const subtasks = fresh.subtasks.map((t, i) => (i === at ? { ...t, done, doneAt: done ? new Date().toISOString() : undefined } : t));
+      await api.updateProject(p.id, { subtasks });
+    } catch (e) {
+      setTaskError(`"${task.text}" was not updated: ${e.message}`);
+    }
+    loadRef.current();
+  }
+
+  const peek = peekId && (
+    <ProjectPeek
+      projectId={peekId}
+      workspace={workspace}
+      position={Math.max(0, peekPosition)}
+      count={rows.length}
+      onStep={stepPeek}
+      onClose={() => setPeekId(null)}
+      onSaved={() => loadRef.current()}
+      phone={phone}
+    />
+  );
+
   function exportCsv() {
     const header = [];
     for (const c of columns) {
@@ -222,19 +279,20 @@ export default function ListView({ workspace, filters, onFilters, perspective, o
         </div>
         <ul className="phone-rows">
           {rows.map((p) => (
-            <PhoneRow key={p.id} project={p} workspace={workspace} status={statusName(p)} />
+            <PhoneRow key={p.id} project={p} workspace={workspace} status={statusName(p)} onOpen={() => setPeekId(p.id)} />
           ))}
           {rows.length === 0 && <li className="muted empty">No projects match.</li>}
         </ul>
         <button className="toolbar-btn phone-export" onClick={exportCsv} disabled={rows.length === 0}>
           Export CSV
         </button>
+        {peek}
       </div>
     );
   }
 
   return (
-    <div className="list-wrap">
+    <div className={`list-wrap ${peekId ? 'with-peek' : ''}`}>
       {perspectiveBar}
       <div className="board-toolbar list-toolbar">
         <input className="search" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -289,6 +347,12 @@ export default function ListView({ workspace, filters, onFilters, perspective, o
           Export CSV
         </button>
       </div>
+      {taskError && (
+        <div className="banner error list-banner">
+          {taskError}
+          <button onClick={() => setTaskError(null)}>Dismiss</button>
+        </div>
+      )}
       {reportScope && <p className="muted small print-only print-filters">Filtered to {reportScope}</p>}
       <div className="list-scroll">
         <table className="list">
@@ -309,23 +373,45 @@ export default function ListView({ workspace, filters, onFilters, perspective, o
               const tasks = view.tasks ? tasksOf(p) : [];
               return (
                 <Fragment key={p.id}>
-                  <tr className={`project-row ${p.blocked ? 'blocked' : ''} ${p.maintenance ? 'maintenance' : ''} ${tasks.length ? 'has-subtasks' : ''}`}>
+                  <tr
+                    data-project={p.id}
+                    className={`project-row ${p.blocked ? 'blocked' : ''} ${p.maintenance ? 'maintenance' : ''} ${tasks.length ? 'has-subtasks' : ''} ${peekId === p.id ? 'peeking' : ''}`}
+                    onClick={(e) => rowClick(e, p.id)}
+                  >
                     {columns.map((c) => (
-                      <td key={c.id} className={`col-${c.id.replace(/\W/g, '-')}`}>
-                        <Cell c={c} p={p} workspace={workspace} />
+                      <td key={c.id} className={`col-${c.id.replace(/\W/g, '-')} ${c.def?.type === 'text' ? 'col-text' : ''}`}>
+                        {c.id === 'title' ? (
+                          <div className="title-cell">
+                            <Cell c={c} p={p} workspace={workspace} />
+                            <button
+                              className="row-peek"
+                              aria-label={`Edit ${p.title} here`}
+                              aria-expanded={peekId === p.id}
+                              title="Edit here"
+                              onClick={() => setPeekId((open) => (open === p.id ? null : p.id))}
+                            >
+                              <PanelIcon />
+                            </button>
+                          </div>
+                        ) : (
+                          <Cell c={c} p={p} workspace={workspace} />
+                        )}
                       </td>
                     ))}
                   </tr>
                   {tasks.length > 0 && (
-                    <tr className="subtask-row">
+                    <tr className={`subtask-row ${peekId === p.id ? 'peeking' : ''}`} onClick={(e) => rowClick(e, p.id)}>
                       <td colSpan={columns.length}>
                         <ul className="list-subtasks">
                           {tasks.map((t, i) => (
                             <li key={i} className={t.done ? 'done' : ''}>
-                              <span className="box" aria-label={t.done ? 'Done' : 'Open'}>
-                                {t.done ? '☑' : '☐'}
-                              </span>
-                              <span className="text">{t.text}</span>
+                              <label className="list-task-check">
+                                <input type="checkbox" checked={Boolean(t.done)} onChange={(e) => toggleTask(p, t, e.target.checked)} />
+                                <span className="box print-only" aria-hidden="true">
+                                  {t.done ? '☑' : '☐'}
+                                </span>
+                                <span className="text">{t.text}</span>
+                              </label>
                               {t.blocked && <span className="task-blocked">⛔ {t.blockedReason || 'Blocked'}</span>}
                               {view.taskOwners && toPeople(t.owners).map((n) => <Tag key={n}>{n}</Tag>)}
                             </li>
@@ -348,15 +434,33 @@ export default function ListView({ workspace, filters, onFilters, perspective, o
         </table>
       </div>
       <p className="muted small print-only">Exported {new Date().toLocaleString()}</p>
+      {peek}
     </div>
   );
 }
 
-function PhoneRow({ project, workspace, status }) {
+function PanelIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+      <rect x="2" y="2.75" width="12" height="10.5" rx="2" />
+      <path d="M9.5 2.75v10.5" />
+    </svg>
+  );
+}
+
+// On a phone a tap opens the project in the same panel, as a sheet; it links on to the full page.
+function PhoneRow({ project, workspace, status, onOpen }) {
   const { done, total } = project.subtasks;
   return (
     <li className={`phone-row-item ${project.blocked ? 'blocked' : ''}`}>
-      <a href={`#/p/${encodeURIComponent(project.id)}`}>
+      <a
+        href={`#/p/${encodeURIComponent(project.id)}`}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+          e.preventDefault();
+          onOpen();
+        }}
+      >
         <div className="phone-row-top">
           <span className="phone-row-title">{project.title}</span>
           {total > 0 && (
