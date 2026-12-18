@@ -86,7 +86,8 @@ export default function HelpView({ workspace }) {
             account; paste the link back into the task.
           </li>
           <li>
-            <a href="#/workday">Workday</a> lists one person's tasks from every project, for planning a day, with the same schedule, notes and issue buttons as the project page. A blocked task shows its reason. A{' '}
+            <a href="#/workday">Workday</a> lists one person's tasks from every project, for planning a day, with the same schedule, notes and issue buttons as the project page. Check a task off with its checkbox, or click it to work on its project in a side panel. A blocked task shows
+            its reason and is listed after the rest. A{' '}
             <strong>Potential blocker</strong> label means the whole project was flagged as blocked by an older version, which may or may not hold up that task.
           </li>
           <li>

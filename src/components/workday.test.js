@@ -64,8 +64,8 @@ test('a blocked task says so itself, and is never also a potential blocker', () 
   const projects = [project('p', 'backlog', [{ text: 'stuck', owners: ['Sam'], blocked: true, blockedReason: 'Waiting on vendor' }, { text: 'free', owners: ['Sam'] }])];
   const { open } = tasksFor('Sam', projects, workspace);
   assert.deepEqual(open.map((t) => [t.text, t.blocked ?? false, t.blockedReason ?? '', t.potentialBlocker]), [
-    ['stuck', true, 'Waiting on vendor', false],
     ['free', false, '', false],
+    ['stuck', true, 'Waiting on vendor', false],
   ]);
 });
 
@@ -99,4 +99,15 @@ test('withTask changes one task and keeps everything else on the list', () => {
   const changed = withTask(items, 0, { issue: 'x' });
   assert.deepEqual(changed, [{ text: 'a', owners: ['Sam'], doc: 'notes', issue: 'x' }, items[1]]);
   assert.deepEqual(JSON.parse(JSON.stringify(withTask(changed, 0, { issue: undefined }))), items);
+});
+
+test('tasksFor lists blocked tasks after the rest, each half still in board order', () => {
+  const projects = [
+    project('first', 'backlog', [{ text: 'stuck', owners: ['Sam'], blocked: true }, { text: 'free', owners: ['Sam'] }]),
+    project('second', 'in-progress', [{ text: 'also stuck', owners: ['Sam'], blocked: true }, { text: 'also free', owners: ['Sam'] }]),
+  ];
+  assert.deepEqual(
+    tasksFor('Sam', projects, workspace).open.map((t) => t.text),
+    ['free', 'also free', 'stuck', 'also stuck'],
+  );
 });

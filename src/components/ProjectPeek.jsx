@@ -227,13 +227,24 @@ export default function ProjectPeek({ projectId, workspace, position, count, onS
     </aside>
   );
 
-  if (!phone) return panel;
+  // At the top of the document, so the styles of the page it opens over never reach into it.
+  if (!phone) return createPortal(panel, document.body);
   return createPortal(
     <div className="peek-layer">
       <button className="peek-scrim" tabIndex={-1} aria-label="Close" onClick={close} />
       {panel}
     </div>,
     document.body,
+  );
+}
+
+// The icon on the buttons that open a project in this panel.
+export function PanelIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+      <rect x="2" y="2.75" width="12" height="10.5" rx="2" />
+      <path d="M9.5 2.75v10.5" />
+    </svg>
   );
 }
 

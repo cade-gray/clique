@@ -708,6 +708,22 @@ ul.people-menu .people-menu-label, ul.people-menu .people-menu-label:hover { bac
 .workday-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 0 -7px; }
 .workday-actions:empty { display: none; }
 .workday-error { margin-top: 4px; color: var(--danger); font-size: 13px; }
+/* Tick a task off from the card; click the card to work on its project in the panel. */
+.workday-task { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.workday-task:hover { background: var(--hover); }
+.workday-check { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--progress); cursor: pointer; }
+.workday-body { flex: 1; min-width: 0; }
+.workday-task.done .workday-text { transition: color 0.2s; }
+.workday-task.peeking { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.workday-task:hover .row-peek, .workday-task.peeking .row-peek { opacity: 1; }
+.workday-peek { margin: 0 0 0 -6px; }
+/* Beside the panel the page centres itself in the room that's left. */
+@media (min-width: 1180px) {
+  .settings.workday.with-peek {
+    max-width: min(820px, calc(100% - var(--peek-width) - 76px));
+    margin-left: max(20px, calc((100% - 820px - var(--peek-width) - 36px) / 2));
+  }
+}
 
 .stats { max-width: 1100px; }
 .stats-loading { padding: 40px 20px; text-align: center; }
@@ -1001,6 +1017,8 @@ table.list tr.stale td:first-child { box-shadow: inset 3px 0 0 var(--handle); }
   .workday-picker select { flex: 1; min-width: 0; min-height: 44px; }
   .workday-picker .small { width: 100%; }
   .workday-meta a { display: inline-flex; align-items: center; min-height: 44px; }
+  .workday-check { width: 22px; height: 22px; margin-top: 1px; }
+  .workday-task .row-peek { opacity: 1; width: 44px; height: 44px; }
 
   .update-form-row { flex-wrap: wrap; }
   .update-form-row .small { display: none; }

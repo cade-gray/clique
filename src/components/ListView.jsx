@@ -8,7 +8,7 @@ import { DEFAULT_VIEW, savedView } from './listView.js';
 import Perspectives from './Perspectives.jsx';
 import { groupNames, inPerspective } from './perspective.js';
 import Popover from './Popover.jsx';
-import ProjectPeek from './ProjectPeek.jsx';
+import ProjectPeek, { PanelIcon } from './ProjectPeek.jsx';
 import { CardMeta, PropertyValue, Tag, formatDate, formatDateTime, isEmpty, timeAgo, toPeople } from './props.jsx';
 
 const POLL_MS = 10000;
@@ -436,15 +436,6 @@ export default function ListView({ workspace, filters, onFilters, perspective, o
       <p className="muted small print-only">Exported {new Date().toLocaleString()}</p>
       {peek}
     </div>
-  );
-}
-
-function PanelIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-      <rect x="2" y="2.75" width="12" height="10.5" rx="2" />
-      <path d="M9.5 2.75v10.5" />
-    </svg>
   );
 }
 
